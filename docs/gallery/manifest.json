@@ -1,0 +1,32 @@
+[
+ {
+  "before": "gallery/01_before.jpg",
+  "after": "gallery/01_after.jpg",
+  "violation": true,
+  "found": {
+   "motorcycle_normal": 1,
+   "no_helmet": 3
+  },
+  "truth": "gallery/01_truth.jpg"
+ },
+ {
+  "before": "gallery/02_before.jpg",
+  "after": "gallery/02_after.jpg",
+  "violation": true,
+  "found": {
+   "motorcycle_overloaded": 1,
+   "no_helmet": 3
+  },
+  "truth": "gallery/02_truth.jpg"
+ },
+ {
+  "before": "gallery/03_before.jpg",
+  "after": "gallery/03_after.jpg",
+  "violation": false,
+  "found": {
+   "helmet": 2,
+   "motorcycle_normal": 2
+  },
+  "truth": "gallery/03_truth.jpg"
+ }
+]

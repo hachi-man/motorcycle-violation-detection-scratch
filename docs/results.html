@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Results | Motorcycle Violation Detection</title>
+<meta name="description" content="Accuracy of the from-scratch detector on the validation set, and before and after examples from the test set.">
+<meta property="og:title" content="Results | Motorcycle Violation Detection">
+<meta property="og:description" content="Accuracy of the from-scratch detector on the validation set, and before and after examples from the test set.">
+<meta name="theme-color" content="#20262B">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F4B800'/%3E%3Cpath d='M16 4v24' stroke='%2320262B' stroke-width='3' stroke-dasharray='5 4'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="bar" id="bar"><div class="wrap">
+  <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+  <button class="menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+  <nav id="nav" aria-label="Main"><a href="index.html">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html" class="on" aria-current="page">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a><a class="cta" href="index.html#demo">Try the demo</a></nav>
+</div></header>
+<div class="lane live" aria-hidden="true"></div>
+
+<main id="top">
+<section class="s first" id="results"><div class="wrap">
+  <h1 class="ph rv">How accurate is it?</h1>
+  <p class="sub rv">Scores on the 116-image validation set, using my own mAP code. The pretrained YOLOv8n from my earlier experiment is shown for comparison.</p>
+
+  <div class="bars card rv" id="bars" role="img" aria-label="mAP at 0.5 to 0.95: small 0.546, tiny 0.511, YOLOv8n pretrained 0.688">
+    <h3>mAP@0.5:0.95, higher is better</h3>
+    <div class="brow"><span>This project, small</span><div class="track"><i style="--w:54.6%" class="me"></i></div><b data-count="0.546" data-dec="3">0.546</b></div>
+    <div class="brow"><span>This project, tiny</span><div class="track"><i style="--w:51.1%"></i></div><b data-count="0.511" data-dec="3">0.511</b></div>
+    <div class="brow"><span>YOLOv8n, pretrained</span><div class="track"><i style="--w:68.8%" class="ref"></i></div><b data-count="0.688" data-dec="3">0.688</b></div>
+  </div>
+
+  <div class="cols" style="margin-top:24px">
+    <div class="card rv">
+      <h3>Overall</h3>
+      <table>
+        <thead><tr><th>Model</th><th class="n">Params</th><th class="n">mAP@0.5</th><th class="n">mAP@0.5:0.95</th></tr></thead>
+        <tbody>
+          <tr class="me"><td>This project, small</td><td class="n">2.8M</td><td class="n">0.840</td><td class="n">0.546</td></tr>
+          <tr><td>This project, tiny</td><td class="n">1.4M</td><td class="n">0.812</td><td class="n">0.511</td></tr>
+          <tr id="testrow" hidden class="me"><td>This project, small, test set</td><td class="n">2.8M</td><td class="n" id="t50"></td><td class="n" id="t5095"></td></tr>
+          <tr><td>YOLOv8n, pretrained</td><td class="n">3.0M</td><td class="n">0.926</td><td class="n">0.688</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Trained from random weights for 300 epochs. The pretrained model is better, as expected: it starts from features learned on millions of images. This one learned everything from 405 training photos.</p>
+    </div>
+    <div class="card rv" style="--d:.1s">
+      <h3>Per class (small model)</h3>
+      <table>
+        <thead><tr><th>Class</th><th class="n">AP@0.5</th><th class="n">AP@0.5:0.95</th></tr></thead>
+        <tbody>
+          <tr><td><span class="sw" style="background:var(--green)"></span>helmet</td><td class="n">0.826</td><td class="n">0.507</td></tr>
+          <tr><td><span class="sw" style="background:var(--green)"></span>motorcycle_normal</td><td class="n">0.885</td><td class="n">0.616</td></tr>
+          <tr><td><span class="sw" style="background:var(--red)"></span>motorcycle_overloaded</td><td class="n">0.778</td><td class="n">0.571</td></tr>
+          <tr><td><span class="sw" style="background:var(--red)"></span>no_helmet</td><td class="n">0.871</td><td class="n">0.490</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Precision 0.66 and recall 0.85 at confidence 0.25: it finds most violations but also raises some false alarms. Lower the confidence slider to see more detections, raise it to see fewer.</p>
+    </div>
+  </div>
+  <p class="rv" style="margin-top:28px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-link" href="report.html">Read the full report</a><a class="btn btn-link alt" href="slides.html">Open the project slides</a></p>
+</div></section>
+<div class="lane" aria-hidden="true"></div>
+<section class="s" id="examples" hidden><div class="wrap">
+  <h2 class="rv">Before and after</h2>
+  <p class="sub rv">Photos from the test set, which the model never trained on. Drag the slider to compare the original photo with what the model found. Red boxes are violations, green boxes are compliant.</p>
+  <div class="gal" id="gal"></div>
+</div></section>
+<div class="lane" aria-hidden="true" id="examples-lane" hidden></div>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <div class="fgrid">
+    <div>
+      <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+      <p>A detector written in PyTorch and trained from scratch on a hand-annotated dataset. Inference runs in your browser with ONNX Runtime Web. No photo is uploaded anywhere.</p>
+    </div>
+    <div>
+      <b>Pages</b>
+      <a href="index.html">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a>
+    </div>
+    <div>
+      <b>Source</b>
+      <a data-link="repoUrl" href="#">GitHub repository</a><a data-link="datasetUrl" href="#">Dataset</a><a data-link="oldRepoUrl" href="#">Earlier YOLOv8n experiment</a>
+    </div>
+  </div>
+</div></footer>
+
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project report: Motorcycle Violation Detection</title>
+<link rel="stylesheet" href="style.css">
+<style>
+@view-transition{navigation:auto}
+.rep{display:grid;grid-template-columns:230px minmax(0,1fr);gap:56px;padding:48px 0 80px}
+.toc{position:sticky;top:20px;align-self:start;font-size:16px}
+.toc b{display:block;font:700 22px/1 var(--display);margin-bottom:10px}
+.toc a{display:block;text-decoration:none;padding:5px 0;color:var(--ink-2)}
+.toc a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--yellow);text-underline-offset:4px}
+article{max-width:760px}
+article h1{font:700 clamp(40px,6vw,64px)/.95 var(--display);max-width:none;margin:0 0 12px}
+article h2{font:700 38px/1.05 var(--display);margin:54px 0 12px;padding-top:6px;border-top:6px solid transparent;border-image:repeating-linear-gradient(90deg,var(--yellow) 0 38px,transparent 38px 66px) 6}
+article h3{font:700 26px/1.1 var(--display);margin:28px 0 8px}
+article p,article li{max-width:68ch}
+article li{margin-bottom:6px}
+.by{color:var(--ink-2);margin:0 0 26px}
+.abs{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:18px 22px;margin:0 0 10px}
+.abs p{margin:0}
+figure{margin:24px 0;background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:16px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:15px;color:var(--ink-2);margin-top:10px}
+article table{background:var(--paper);border:2px solid var(--ink);border-radius:8px;margin:14px 0;font-size:16px}
+article th,article td{padding:9px 12px}
+.eq{background:var(--paper);border-left:6px solid var(--yellow);padding:12px 16px;margin:14px 0;font:500 16px/1.6 ui-monospace,Consolas,monospace;overflow:auto}
+@media (max-width:900px){.rep{grid-template-columns:minmax(0,1fr);gap:20px}.toc{position:static;min-width:0}.toc a{display:inline-block;margin-right:14px}}
+@media (max-width:640px){.rep table{display:block;overflow-x:auto;white-space:nowrap}}
+@media print{.bar,.lane,.toc,footer{display:none}.rep{display:block;padding:0}article h2{break-after:avoid}figure,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="bar" id="bar"><div class="wrap">
+  <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+  <button class="menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+  <nav id="nav" aria-label="Main"><a href="index.html">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html" class="on" aria-current="page">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a><a class="cta" href="index.html#demo">Try the demo</a></nav>
+</div></header>
+<div class="lane live" aria-hidden="true"></div>
+
+<div class="wrap rep">
+<nav class="toc" aria-label="Contents"><b>Contents</b>
+  <a href="#abstract">Abstract</a><a href="#problem">1. Problem statement</a><a href="#dataset">2. Dataset</a><a href="#baseline">3. Baseline</a><a href="#architecture">4. Architecture</a><a href="#loss">5. Targets and loss</a><a href="#training">6. Training details</a><a href="#inference">7. Inference</a><a href="#evaluation">8. Evaluation method</a><a href="#results">9. Results</a><a href="#deployment">10. Deployment</a><a href="#limits">11. Limitations</a><a href="#reproduce">12. Reproduce</a><a href="#refs">References</a>
+</nav>
+
+<article>
+<h1>Motorcycle violation detection with a model built from scratch</h1>
+<p class="by">Project report. Source code, demo, slides and video are linked from the <a href="index.html#links">project page</a>.</p>
+
+<h2 id="abstract" style="margin-top:20px">Abstract</h2>
+<div class="abs"><p>This project detects two motorcycle traffic violations in photos: riders without helmets and motorcycles carrying three or more people. The detector is written entirely in PyTorch and trained from random weights, with no pretrained model, on 578 photos that I annotated by hand. It is a single-stage, anchor-free detector in the style of CenterNet, with 2.8 million parameters. On the validation set it reaches mAP@0.5 of 0.840 and mAP@0.5:0.95 of 0.546. A pretrained YOLOv8n trained on the same data in an earlier experiment scores higher (0.926 and 0.688), which is expected given what pretraining provides. The trained model is exported to ONNX and runs in the visitor's browser, so the demo website needs no server.</p></div>
+
+<h2 id="problem">1. Problem statement</h2>
+<p>Helmet use and passenger limits are basic motorcycle safety rules, and checking them by eye on camera footage is slow. The goal is a model that, given a photo of a road, finds every motorcycle and rider and flags two violations:</p>
+<ul>
+  <li><b>no_helmet:</b> a rider whose head is uncovered.</li>
+  <li><b>motorcycle_overloaded:</b> a motorcycle with three or more riders.</li>
+</ul>
+<p>Two further classes, <b>helmet</b> and <b>motorcycle_normal</b>, describe the compliant cases. Having them lets the model learn the difference between a violation and a normal case instead of only looking for the violation.</p>
+<p>The project has one deliberate constraint: <b>no pretrained weights and no detection library.</b> The network, loss, data pipeline, training loop, accuracy metric and the web app are all my own code. The aim was to understand and build every part of an object detector, not only to get the highest score.</p>
+
+<h2 id="dataset">2. Dataset</h2>
+<h3>Collection and annotation</h3>
+<p>The 578 photos come from public datasets on Roboflow Universe and Kaggle. I did not use their annotations. I re-annotated every photo from scratch in Roboflow Annotate, drawing a bounding box around each object and choosing one of four classes. Doing all of it myself keeps the labelling rules consistent across the whole set.</p>
+<h3>Format and split</h3>
+<p>Labels use the YOLO text format: one file per photo, one line per object, holding a class number and the box centre, width and height as fractions of the image size. The data is split once and the split never changes.</p>
+<table>
+  <thead><tr><th>Split</th><th class="n">Photos</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td>Train</td><td class="n">405</td><td>Learning the weights</td></tr>
+    <tr><td>Validation</td><td class="n">116</td><td>Monitoring training and choosing the best checkpoint</td></tr>
+    <tr><td>Test</td><td class="n">57</td><td>Held out; never used to choose anything</td></tr>
+    <tr><td><b>Total</b></td><td class="n"><b>578</b></td><td></td></tr>
+  </tbody>
+</table>
+<h3>Classes</h3>
+<table>
+  <thead><tr><th>Id</th><th>Class</th><th>Meaning</th><th>Violation</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>helmet</td><td>Rider wearing a helmet</td><td>No</td></tr>
+    <tr><td>1</td><td>motorcycle_normal</td><td>Motorcycle with one or two riders</td><td>No</td></tr>
+    <tr><td>2</td><td>motorcycle_overloaded</td><td>Motorcycle with three or more riders</td><td>Yes</td></tr>
+    <tr><td>3</td><td>no_helmet</td><td>Rider with an uncovered head</td><td>Yes</td></tr>
+  </tbody>
+</table>
+<p>The dataset is small. A model trained from scratch on 405 photos sees little variety, which is the main reason its accuracy trails a pretrained model (section 9).</p>
+
+<h2 id="baseline">3. Baseline: the pretrained experiment</h2>
+<p>Before this project I trained a pretrained YOLOv8n on the same data (40 epochs, batch size 16; <a data-link="oldRepoUrl" href="#">repository</a>). Its reported scores are precision 0.869, recall 0.890, mAP@0.5 0.926 and mAP@0.5:0.95 0.688. I use it as a reference point. The comparison is not exact: that model was scored by the Ultralytics tool, while the new models are scored by my own implementation of mAP (section 8).</p>
+
+<h2 id="architecture">4. Architecture</h2>
+<p>The detector follows the CenterNet idea (Zhou et al., 2019): every object is represented by a single point at its centre, and the network predicts, for each location in a feature map, whether an object centre is there, how big the object is, and a small position correction. No anchor boxes are needed.</p>
+<figure>
+<svg viewBox="0 0 1000 250" role="img" aria-label="Architecture diagram">
+  <g font-family="Barlow Condensed" font-weight="700" text-anchor="middle">
+    <rect x="0" y="85" width="110" height="80" rx="8" fill="#F4F5F2" stroke="#20262B" stroke-width="3"/><text x="55" y="122" font-size="26" fill="#20262B">Photo</text><text x="55" y="148" font-size="18" font-weight="500" fill="#4A545C">512×512</text>
+    <rect x="160" y="55" width="210" height="140" rx="8" fill="#20262B"/><text x="265" y="105" font-size="28" fill="#fff">Backbone</text><text x="265" y="134" font-size="18" font-weight="500" fill="#C9CED2">stem + 4 stages</text><text x="265" y="158" font-size="18" font-weight="500" fill="#C9CED2">strides 4, 8, 16, 32</text>
+    <rect x="420" y="55" width="180" height="140" rx="8" fill="#20262B"/><text x="510" y="105" font-size="28" fill="#fff">Neck</text><text x="510" y="134" font-size="18" font-weight="500" fill="#C9CED2">top-down pyramid</text><text x="510" y="158" font-size="18" font-weight="500" fill="#C9CED2">128×128 map</text>
+    <rect x="650" y="5" width="190" height="64" rx="8" fill="#F4B800"/><text x="745" y="35" font-size="22" fill="#20262B">Heatmap</text><text x="745" y="57" font-size="16" font-weight="500" fill="#20262B">4 channels</text>
+    <rect x="650" y="93" width="190" height="64" rx="8" fill="#F4B800"/><text x="745" y="123" font-size="22" fill="#20262B">Size</text><text x="745" y="145" font-size="16" font-weight="500" fill="#20262B">width, height</text>
+    <rect x="650" y="181" width="190" height="64" rx="8" fill="#F4B800"/><text x="745" y="211" font-size="22" fill="#20262B">Offset</text><text x="745" y="233" font-size="16" font-weight="500" fill="#20262B">x, y correction</text>
+    <rect x="890" y="85" width="110" height="80" rx="8" fill="#F4F5F2" stroke="#20262B" stroke-width="3"/><text x="945" y="122" font-size="26" fill="#20262B">Boxes</text><text x="945" y="148" font-size="18" font-weight="500" fill="#4A545C">peaks + NMS</text>
+  </g>
+  <g stroke="#20262B" stroke-width="3" fill="none"><path d="M110 125H160M370 125H420M600 125H650M600 125L650 37M600 125L650 213M840 37L890 110M840 125H890M840 213L890 140"/></g>
+</svg>
+<figcaption>Figure 1. From photo to boxes. Three small heads read the same feature map.</figcaption>
+</figure>
+<h3>Backbone</h3>
+<p>A stride-2 stem convolution is followed by four stages. Each stage opens with a stride-2 convolution and then holds residual bottleneck blocks (1×1 convolution to half the channels, 3×3 convolution back, plus a skip connection; He et al., 2016). Every convolution is followed by batch normalisation and a SiLU activation. The four stages produce features at 1/4, 1/8, 1/16 and 1/32 of the input size.</p>
+<h3>Neck</h3>
+<p>A top-down feature pyramid (Lin et al., 2017) brings the coarse, meaningful features back up to fine resolution: 1×1 lateral convolutions project each stage to a common width, the coarser map is upsampled and added, and a 3×3 convolution smooths the sum. The result is a single 128×128 map with 64 channels (for the small model) at 1/4 of the input size.</p>
+<h3>Heads</h3>
+<p>Each head is a 3×3 convolution block followed by a 1×1 convolution: <b>heatmap</b> (one channel per class; a peak marks an object centre), <b>size</b> (box width and height) and <b>offset</b> (sub-pixel correction, because the map is four times smaller than the image). The heatmap bias starts at −2.19 so that every location initially predicts a probability of about 0.1, which keeps the first training steps stable. Image normalisation sits inside the model.</p>
+<table>
+  <thead><tr><th>Preset</th><th>Stage widths</th><th>Blocks per stage</th><th>Neck width</th><th class="n">Parameters</th></tr></thead>
+  <tbody>
+    <tr><td>small</td><td>24, 48, 96, 192, 320</td><td>1, 2, 3, 2</td><td>64</td><td class="n">2,759,408</td></tr>
+    <tr><td>tiny</td><td>16, 32, 64, 128, 256</td><td>1, 1, 2, 2</td><td>48</td><td class="n">1,409,944</td></tr>
+  </tbody>
+</table>
+
+<h2 id="loss">5. Targets and loss</h2>
+<p><b>Targets.</b> For each labelled box, a soft Gaussian blob is drawn on the heatmap channel of its class, centred on the box centre. Its spread follows the box size: sigma = max(0.54 × size / 6, 0.8) along each axis, so large objects get wide blobs and small ones stay sharp. The centre pixel is exactly 1, and the model is trained to reproduce this map.</p>
+<p><b>Heatmap loss.</b> A penalty-reduced focal loss (Law and Deng, 2018; Zhou et al., 2019). Almost every pixel is background, so plain cross-entropy would be swamped by easy negatives. Writing p for the predicted probability and y for the target:</p>
+<div class="eq">centre pixels (y = 1):  −(1 − p)² · log p<br>other pixels:           −(1 − y)⁴ · p² · log(1 − p)</div>
+<p>The (1 − y)⁴ factor lowers the penalty for pixels near a centre, where the target is high but not exactly 1. The sum is divided by the number of objects.</p>
+<p><b>Size and offset loss.</b> L1 losses, applied only at the true centre pixels.</p>
+<div class="eq">loss = heatmap loss + 0.1 × size loss + 1.0 × offset loss</div>
+
+<h2 id="training">6. Training details</h2>
+<p>Training from random weights on a small dataset is fragile, so the recipe leans on augmentation and stabilisation.</p>
+<table>
+  <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Input size</td><td>512 × 512, long side resized, grey padding (no stretching)</td></tr>
+    <tr><td>Epochs, batch size</td><td>300, 16</td></tr>
+    <tr><td>Optimizer</td><td>AdamW, learning rate 0.002, weight decay 0.05 on weights only (not on biases or batch-norm)</td></tr>
+    <tr><td>Schedule</td><td>3 warm-up epochs rising linearly, then cosine decay down to 2% of the peak</td></tr>
+    <tr><td>Gradient clipping</td><td>Norm 10</td></tr>
+    <tr><td>Mixed precision</td><td>fp16 autocast on the GPU</td></tr>
+    <tr><td>EMA of weights</td><td>Decay 0.999 with a warm-up of the decay; the averaged model is evaluated and saved</td></tr>
+    <tr><td>Mosaic</td><td>Probability 0.5; four photos joined into one, then random scale 0.5 to 1.5. Switched off for the last 20 epochs</td></tr>
+    <tr><td>Random affine</td><td>Scale 0.6 to 1.4, shift up to 15% of the image</td></tr>
+    <tr><td>Colour jitter</td><td>HSV gains: hue 0.015, saturation 0.6, value 0.35</td></tr>
+    <tr><td>Flip</td><td>Horizontal, probability 0.5</td></tr>
+    <tr><td>Model selection</td><td>Evaluated on the validation set every 5 epochs and in the last 5; best fitness = 0.1 × mAP@0.5 + 0.9 × mAP@0.5:0.95</td></tr>
+    <tr><td>Hardware</td><td>Google Colab GPU</td></tr>
+  </tbody>
+</table>
+<p>The best checkpoint of the small model came at epoch 290 of 300, so the score was still improving late in training. Mosaic is turned off at the end so the model finishes on photos that look like the real, un-mixed test photos. The exponential moving average keeps a smoothed copy of the weights, which reduces the noise that a small batch size adds.</p>
+
+<h2 id="inference">7. Inference</h2>
+<ol>
+  <li>Resize the photo so its long side is 512 pixels and pad to a square with grey.</li>
+  <li>Run the network. Apply a sigmoid to the heatmap.</li>
+  <li>Keep only local maxima (a 3×3 max-pool comparison), take the 100 strongest, and discard those below the confidence threshold.</li>
+  <li>For each peak, read the size and offset to build a box, scale it back to the original photo, and clip it to the photo.</li>
+  <li>Remove duplicate boxes with class-agnostic non-maximum suppression (IoU 0.5), so one object cannot be reported as two classes.</li>
+</ol>
+<p>The demo website uses a confidence threshold of 0.30 by default and lets the visitor change it.</p>
+
+<h2 id="evaluation">8. Evaluation method</h2>
+<p>The accuracy metric is implemented in <code>detector/utils.py</code>, not taken from a library. For each class, detections are sorted by confidence and matched to ground-truth boxes by IoU (intersection over union). Precision and recall are traced as the threshold moves, and average precision (AP) is the area under the precision-recall curve using all-point interpolation. <b>mAP@0.5</b> is the mean AP over classes at IoU 0.5. <b>mAP@0.5:0.95</b> averages over ten IoU thresholds from 0.5 to 0.95 and rewards tightly fitting boxes, so it is the stricter number. Precision and recall are also reported at confidence 0.25 and IoU 0.5.</p>
+
+<h2 id="results">9. Results</h2>
+<h3>Validation set (116 photos)</h3>
+<table>
+  <thead><tr><th>Model</th><th class="n">Params</th><th class="n">mAP@0.5</th><th class="n">mAP@0.5:0.95</th><th class="n">Precision</th><th class="n">Recall</th></tr></thead>
+  <tbody>
+    <tr><td><b>This project, small</b></td><td class="n">2.8M</td><td class="n">0.840</td><td class="n">0.546</td><td class="n">0.657</td><td class="n">0.855</td></tr>
+    <tr><td>This project, tiny</td><td class="n">1.4M</td><td class="n">0.812</td><td class="n">0.511</td><td class="n">0.618</td><td class="n">0.829</td></tr>
+    <tr><td>YOLOv8n, pretrained (earlier experiment)</td><td class="n">3.0M</td><td class="n">0.926</td><td class="n">0.688</td><td class="n">0.869</td><td class="n">0.890</td></tr>
+  </tbody>
+</table>
+<p>Precision and recall for my models are at confidence 0.25 and IoU 0.5. The checkpoint was chosen on this same validation set, so these scores are slightly optimistic.</p>
+<p id="testblock" hidden><b>Test set (57 photos, never used to choose anything):</b> the small model scores mAP@0.5 of <span data-test="map50"></span> and mAP@0.5:0.95 of <span data-test="map5095"></span>.</p>
+
+<h3>Per class, small model</h3>
+<table>
+  <thead><tr><th>Class</th><th class="n">AP@0.5</th><th class="n">AP@0.5:0.95</th></tr></thead>
+  <tbody>
+    <tr><td>helmet</td><td class="n">0.826</td><td class="n">0.507</td></tr>
+    <tr><td>motorcycle_normal</td><td class="n">0.885</td><td class="n">0.616</td></tr>
+    <tr><td>motorcycle_overloaded</td><td class="n">0.778</td><td class="n">0.571</td></tr>
+    <tr><td>no_helmet</td><td class="n">0.871</td><td class="n">0.490</td></tr>
+  </tbody>
+</table>
+
+<figure>
+<svg viewBox="0 0 760 210" role="img" aria-label="Bar chart of mAP at 0.5 to 0.95">
+  <g font-family="Barlow Condensed" font-weight="700">
+    <text x="0" y="24" font-size="20" fill="#4A545C" font-weight="500">mAP@0.5:0.95 on the validation set</text>
+    <rect x="0" y="44" width="546" height="40" fill="#20262B"/><text x="12" y="72" font-size="22" fill="#fff">small</text><text x="558" y="72" font-size="24" fill="#20262B">0.546</text>
+    <rect x="0" y="94" width="511" height="40" fill="#4A545C"/><text x="12" y="122" font-size="22" fill="#fff">tiny</text><text x="523" y="122" font-size="24" fill="#20262B">0.511</text>
+    <rect x="0" y="144" width="688" height="40" fill="#F4B800"/><text x="12" y="172" font-size="22" fill="#20262B">YOLOv8n pretrained</text><text x="700" y="172" font-size="24" fill="#20262B">0.688</text>
+  </g>
+</svg>
+<figcaption>Figure 2. Accuracy at strict box overlap.</figcaption>
+</figure>
+
+<h3>Discussion</h3>
+<ul>
+  <li><b>Bigger helped.</b> Doubling the parameters from the tiny to the small model gave +0.035 mAP@0.5:0.95. The tiny model matches or slightly beats it on helmet and no_helmet at IoU 0.5 (0.830 against 0.826, and 0.884 against 0.871) but is clearly worse on overloaded motorcycles (0.703 against 0.778).</li>
+  <li><b>The pretrained model is ahead</b> by about 0.14 mAP@0.5:0.95. That is expected: it starts from features learned on millions of photos, while this model learned everything from 405.</li>
+  <li><b>Recall is high, precision is lower.</b> At confidence 0.25 the small model finds 85% of the objects, but about a third of its detections are false alarms. Raising the confidence threshold trades recall for precision.</li>
+  <li><b>Overloaded motorcycles score lowest at AP@0.5</b> (0.778). Telling three riders from two depends on seeing the whole scene.</li>
+  <li><b>no_helmet has the loosest boxes</b> (AP@0.5:0.95 of 0.490): heads are small, so a few pixels of error change the IoU a lot, which is a likely reason.</li>
+</ul>
+<div id="examples" hidden>
+  <h3>Examples</h3>
+  <p>Photos from the test set. Drag the slider to compare the original with the model's prediction.</p>
+  <div class="gal" id="gal" data-limit="4"></div>
+</div>
+
+<h2 id="deployment">10. Deployment</h2>
+<p>The trained model is exported to ONNX (11 MB). The export graph includes the sigmoid and the peak-picking step, so the browser only has to read the strongest peaks. The website runs the model with ONNX Runtime Web in WebAssembly, directly in the visitor's browser. This has three consequences: there is no server to keep running, so the site stays up on free static hosting; a photo never leaves the visitor's device; and a photo is analysed in about half a second on an ordinary CPU.</p>
+<p>The browser code repeats the Python pre- and post-processing exactly (letterbox resize, peak picking, NMS). To check it, the same image was run through both. They returned the same 19 detections, with box positions within 0.3 pixels and identical classes.</p>
+
+<h2 id="limits">11. Limitations and future work</h2>
+<ul>
+  <li><b>Small dataset.</b> 578 photos cover few lighting conditions, camera angles and traffic densities. Expect weaker results on night scenes, unusual angles and crowded roads.</li>
+  <li><b>False alarms.</b> Precision of 0.66 means a human should review flagged violations.</li>
+  <li><b>Single photos.</b> The model does not track riders over time, so a video would count the same violation repeatedly.</li>
+  <li><b>No identification.</b> The system detects violations but does not read number plates, and it is a study project, not an enforcement tool.</li>
+</ul>
+<p>Future work: collect more photos, especially hard cases; add tracking for video; and try longer training or a deeper backbone as more data becomes available.</p>
+
+<h2 id="reproduce">12. How to reproduce</h2>
+<pre class="cmd">pip install -r requirements.txt
+python train.py --data dataset --model small --epochs 300 --imgsz 512 --batch 16 --out runs/small
+python -m detector.evaluate --weights runs/small/best.pt --data dataset --split test
+python export_onnx.py runs/small/best.pt docs/model/detector.onnx</pre>
+<p>The dataset folder holds <code>images/{train,val,test}</code> and <code>labels/{train,val,test}</code>, or the Roboflow layout. A Colab notebook, <code>train_colab.ipynb</code>, runs the whole training.</p>
+
+<h2 id="refs">References</h2>
+<ol>
+  <li>X. Zhou, D. Wang, P. Krähenbühl. Objects as Points (CenterNet), 2019. arXiv:1904.07850</li>
+  <li>H. Law, J. Deng. CornerNet: Detecting Objects as Paired Keypoints, 2018. arXiv:1808.01244</li>
+  <li>K. He et al. Deep Residual Learning for Image Recognition, 2016. arXiv:1512.03385</li>
+  <li>T.-Y. Lin et al. Feature Pyramid Networks for Object Detection, 2017. arXiv:1612.03144</li>
+  <li>A. Bochkovskiy et al. YOLOv4 (mosaic augmentation), 2020. arXiv:2004.10934</li>
+  <li>I. Loshchilov, F. Hutter. Decoupled Weight Decay Regularization (AdamW), 2019. arXiv:1711.05101</li>
+  <li>Ultralytics YOLOv8 (the pretrained baseline).</li>
+</ol>
+</article>
+</div>
+
+<footer class="foot"><div class="wrap">
+  <div class="fgrid">
+    <div>
+      <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+      <p>A detector written in PyTorch and trained from scratch on a hand-annotated dataset. Inference runs in your browser with ONNX Runtime Web. No photo is uploaded anywhere.</p>
+    </div>
+    <div>
+      <b>Pages</b>
+      <a href="index.html">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a>
+    </div>
+    <div>
+      <b>Source</b>
+      <a data-link="repoUrl" href="#">GitHub repository</a><a data-link="datasetUrl" href="#">Dataset</a><a data-link="oldRepoUrl" href="#">Earlier YOLOv8n experiment</a>
+    </div>
+  </div>
+</div></footer>
+<script src="config.js"></script>
+<script src="site.js"></script>
+<script>document.addEventListener("testmetrics",()=>{document.getElementById("testblock").hidden=false});</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dataset and code | Motorcycle Violation Detection</title>
+<meta name="description" content="The 578-photo hand-annotated dataset, the four classes, and the code written for this from-scratch detector.">
+<meta property="og:title" content="Dataset and code | Motorcycle Violation Detection">
+<meta property="og:description" content="The 578-photo hand-annotated dataset, the four classes, and the code written for this from-scratch detector.">
+<meta name="theme-color" content="#20262B">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F4B800'/%3E%3Cpath d='M16 4v24' stroke='%2320262B' stroke-width='3' stroke-dasharray='5 4'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="bar" id="bar"><div class="wrap">
+  <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+  <button class="menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+  <nav id="nav" aria-label="Main"><a href="index.html">Demo</a><a href="dataset.html" class="on" aria-current="page">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a><a class="cta" href="index.html#demo">Try the demo</a></nav>
+</div></header>
+<div class="lane live" aria-hidden="true"></div>
+
+<main id="top">
+<section class="s first" id="dataset"><div class="wrap">
+  <h1 class="ph rv">Dataset and code</h1>
+  <p class="sub rv">Everything the model learned from, and everything that was written to train and run it.</p>
+  <div class="cols">
+    <div class="card rv">
+      <h3>The dataset</h3>
+      <p style="margin-top:0">578 photos of motorcycles on roads, collected from public datasets on Roboflow Universe and Kaggle. I discarded the original labels and drew every box again by hand in Roboflow Annotate, so the labelling is consistent across all images. Labels are in YOLO format: one text file per photo, one line per box.</p>
+      <table>
+        <thead><tr><th>Split</th><th class="n">Photos</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>Train</td><td class="n">405</td><td>Learning the weights</td></tr>
+          <tr><td>Validation</td><td class="n">116</td><td>Choosing the best checkpoint</td></tr>
+          <tr><td>Test</td><td class="n">57</td><td>Photos kept out of training</td></tr>
+        </tbody>
+      </table>
+      <h3 style="margin-top:22px">The four classes</h3>
+      <table>
+        <tbody>
+          <tr><td><span class="sw" style="background:var(--green)"></span>helmet</td><td>Rider wearing a helmet</td></tr>
+          <tr><td><span class="sw" style="background:var(--red)"></span>no_helmet</td><td>Rider with an uncovered head: violation</td></tr>
+          <tr><td><span class="sw" style="background:var(--green)"></span>motorcycle_normal</td><td>Motorcycle with one or two riders</td></tr>
+          <tr><td><span class="sw" style="background:var(--red)"></span>motorcycle_overloaded</td><td>Motorcycle with three or more riders: violation</td></tr>
+        </tbody>
+      </table>
+      <p class="note"><a href="#" data-link="datasetUrl">Dataset on Google Drive</a> · <a href="https://universe.roboflow.com/hassan-fc1yg/motorcycle-violation-detection">Roboflow Universe page</a></p>
+    </div>
+    <div class="card rv" style="--d:.1s">
+      <h3>The code</h3>
+      <p style="margin-top:0">Plain PyTorch and NumPy. No detection library and no pretrained weights.</p>
+      <table class="files">
+        <tbody>
+          <tr><td><code>detector/model.py</code></td><td>Backbone, neck, heads, EMA</td></tr>
+          <tr><td><code>detector/data.py</code></td><td>Dataset, mosaic, affine and colour augmentation, heatmap targets</td></tr>
+          <tr><td><code>detector/utils.py</code></td><td>Loss, decoding, NMS, mAP, drawing</td></tr>
+          <tr><td><code>detector/evaluate.py</code></td><td>Evaluate a checkpoint on any split</td></tr>
+          <tr><td><code>detector/predict.py</code></td><td>Run on images and video</td></tr>
+          <tr><td><code>train.py</code></td><td>Training loop</td></tr>
+          <tr><td><code>export_onnx.py</code></td><td>Export for this website</td></tr>
+          <tr><td><code>docs/</code></td><td>This website</td></tr>
+        </tbody>
+      </table>
+      <pre class="cmd">python train.py --data dataset --model small --epochs 300 --out runs/small
+python -m detector.evaluate --weights runs/small/best.pt --data dataset --split test</pre>
+      <p class="note"><a href="#" data-link="repoUrl">Source code on GitHub</a> · <a href="report.html">Read the full report</a></p>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <div class="fgrid">
+    <div>
+      <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+      <p>A detector written in PyTorch and trained from scratch on a hand-annotated dataset. Inference runs in your browser with ONNX Runtime Web. No photo is uploaded anywhere.</p>
+    </div>
+    <div>
+      <b>Pages</b>
+      <a href="index.html">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a>
+    </div>
+    <div>
+      <b>Source</b>
+      <a data-link="repoUrl" href="#">GitHub repository</a><a data-link="datasetUrl" href="#">Dataset</a><a data-link="oldRepoUrl" href="#">Earlier YOLOv8n experiment</a>
+    </div>
+  </div>
+</div></footer>
+
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

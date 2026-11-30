@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motorcycle Violation Detection</title>
+<meta name="description" content="Upload a photo and find riders without helmets and overloaded motorcycles. A detector built and trained from scratch, running entirely in your browser.">
+<meta property="og:title" content="Motorcycle Violation Detection">
+<meta property="og:description" content="Upload a photo and find riders without helmets and overloaded motorcycles. A detector built and trained from scratch, running entirely in your browser.">
+<meta name="theme-color" content="#20262B">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F4B800'/%3E%3Cpath d='M16 4v24' stroke='%2320262B' stroke-width='3' stroke-dasharray='5 4'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="bar" id="bar"><div class="wrap">
+  <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+  <button class="menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span><span></span></button>
+  <nav id="nav" aria-label="Main"><a href="index.html" class="on" aria-current="page">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a><a class="cta" href="index.html#demo">Try the demo</a></nav>
+</div></header>
+<div class="lane live" aria-hidden="true"></div>
+
+<main id="top">
+<section class="hero"><div class="wrap">
+  <h1><span class="ln"><span style="--i:0">Find riders</span></span><span class="ln"><span style="--i:1">without helmets.</span></span></h1>
+  <p class="lede rise" style="--i:2">Upload a photo of a road. The detector marks every helmet, rider without a helmet, and motorcycle, and flags overloaded bikes. Your photo stays on your device: the model runs in this page.</p>
+  <ul class="pills rise" style="--i:3">
+    <li>Built from scratch</li><li>No pretrained weights</li><li>Runs in your browser</li><li>Nothing uploaded</li>
+  </ul>
+
+  <div class="stage rise" style="--i:4" id="demo">
+    <div class="panel">
+      <div id="drop" role="button" tabindex="0" aria-label="Choose an image to analyse">
+        <strong>Drop a photo here</strong>
+        <span>or click to choose one. You can also paste from the clipboard.</span>
+      </div>
+      <div id="view"><canvas id="out" aria-label="Detection result"></canvas><div id="busy">Detecting…</div></div>
+      <div class="samples" id="samples"><span>Try an example:</span></div>
+      <div class="tools">
+        <label for="conf">Confidence <input id="conf" type="range" min="5" max="90" value="30"> <output id="confv">0.30</output></label>
+        <button class="btn alt" id="another">Choose another photo</button>
+        <button class="btn" id="save" disabled>Save result</button>
+      </div>
+    </div>
+
+    <aside class="sign" id="sign" aria-live="polite">
+      <div class="head" id="verdict">Waiting for a photo</div>
+      <div class="body">
+        <ul id="counts"></ul>
+        <p class="hint" id="hint">Red boxes are violations: <b>no_helmet</b> and <b>motorcycle_overloaded</b> (three or more riders). Green boxes are compliant.</p>
+        <div class="load" id="load" aria-hidden="true"><i id="loadbar"></i></div>
+        <p class="meta" id="meta">Loading the model…</p>
+      </div>
+    </aside>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+</div></section>
+
+<section class="stats" aria-label="Project at a glance"><div class="wrap">
+  <div><b data-count="578">578</b><span>photos, annotated by hand</span></div>
+  <div><b data-count="4">4</b><span>classes</span></div>
+  <div><b data-count="2.8" data-dec="1" data-suf="M">2.8M</b><span>parameters</span></div>
+  <div><b data-count="300">300</b><span>training epochs</span></div>
+  <div><b data-count="0.546" data-dec="3">0.546</b><span>mAP@0.5:0.95, validation</span></div>
+</div></section>
+<div class="lane" aria-hidden="true"></div>
+<section class="s" id="how"><div class="wrap">
+  <h2 class="rv">How it works</h2>
+  <p class="sub rv">Every part of this detector was written for this project, and every weight was learned from 578 photos I annotated myself. No pretrained model is used anywhere.</p>
+  <div class="flow rv" id="flow">
+    <div><h3>Resize</h3><p>The photo is scaled to fit a 512 × 512 square and padded with grey so nothing is stretched.</p><em>512 × 512</em></div>
+    <div><h3>Backbone</h3><p>A small ResNet-style network turns pixels into features at four levels of detail.</p><em>strides 4, 8, 16, 32</em></div>
+    <div><h3>Neck</h3><p>A top-down pyramid mixes coarse meaning with fine detail into one feature map.</p><em>128 × 128 map</em></div>
+    <div><h3>Heads</h3><p>Three small heads predict where object centres are, how big each is, and a sub-pixel correction.</p><em>heatmap, size, offset</em></div>
+    <div><h3>Decode</h3><p>Peaks in the heatmap become boxes. Duplicate boxes on the same object are removed.</p><em>peak pick + NMS</em></div>
+  </div>
+</div></section>
+<div class="lane" aria-hidden="true"></div>
+<section class="s" id="links"><div class="wrap">
+  <h2 class="rv">Project materials</h2>
+  <p class="sub rv">Everything that goes with this project, in one place.</p>
+  <div class="mat">
+    <a class="m rv" href="report.html"><b>Project report</b><span>Problem, dataset, architecture, training and results</span></a>
+    <a class="m rv" style="--d:.06s" href="slides.html"><b>Presentation</b><span>Twelve slides you can present from the browser</span></a>
+    <a class="m rv" style="--d:.12s" href="video.html"><b>YouTube video</b><span>Step-by-step demo of the project</span></a>
+    <a class="m rv" href="#" data-link="repoUrl"><b>GitHub repository</b><span>Model, training code and this website</span></a>
+    <a class="m rv" style="--d:.06s" href="#" data-link="datasetUrl"><b>Dataset</b><span>578 annotated photos on Google Drive</span></a>
+    <a class="m rv" style="--d:.12s" href="#demo"><b>Live demo</b><span>Upload a photo and see the detections</span></a>
+  </div>
+</div></section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <div class="fgrid">
+    <div>
+      <a class="brand" href="index.html"><i></i>Motorcycle Violation Detection</a>
+      <p>A detector written in PyTorch and trained from scratch on a hand-annotated dataset. Inference runs in your browser with ONNX Runtime Web. No photo is uploaded anywhere.</p>
+    </div>
+    <div>
+      <b>Pages</b>
+      <a href="index.html">Demo</a><a href="dataset.html">Dataset &amp; code</a><a href="results.html">Results</a><a href="report.html">Report</a><a href="slides.html">Slides</a><a href="video.html">Video</a>
+    </div>
+    <div>
+      <b>Source</b>
+      <a data-link="repoUrl" href="#">GitHub repository</a><a data-link="datasetUrl" href="#">Dataset</a><a data-link="oldRepoUrl" href="#">Earlier YOLOv8n experiment</a>
+    </div>
+  </div>
+</div></footer>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="config.js"></script>
+<script src="site.js"></script>
+<script src="detector.js"></script>
+</body>
+</html>
