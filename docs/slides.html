@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motorcycle Violation Detection: slides</title>
+<link rel="stylesheet" href="style.css">
+<style>
+@view-transition{navigation:auto}
+html,body{height:100%;margin:0;overflow:hidden;background:#14181B}
+#frame{position:fixed;inset:0 0 44px 0;display:flex;align-items:center;justify-content:center}
+#stage{width:1280px;height:720px;position:relative;transform-origin:center center;flex:none}
+.slide{position:absolute;inset:0;background:var(--concrete);display:none;padding:64px 80px 70px;overflow:hidden}
+.slide.on{display:block;animation:sl .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes sl{from{opacity:0;transform:translateX(28px)}}
+#prog i{transition:width .4s ease}
+@media (prefers-reduced-motion:reduce){.slide.on{animation:none}}
+.slide::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:repeating-linear-gradient(90deg,var(--yellow) 0 52px,transparent 52px 90px)}
+.slide.dark{background:var(--ink);color:#fff}
+.slide.dark .k{color:#C9CED2}
+.slide h1{font:700 104px/.9 var(--display);margin:0 0 26px;max-width:none}
+.slide h2{font:700 64px/1 var(--display);margin:0 0 30px}
+.slide p,.slide li{font-size:30px;line-height:1.4}
+.slide .k{color:var(--ink-2)}
+.slide ul{margin:0;padding-left:26px}
+.slide li{margin-bottom:12px}
+.pn{position:absolute;right:80px;bottom:26px;font:600 20px var(--display);color:var(--ink-2)}
+.dark .pn{color:#9AA3A9}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:start}
+.two.w{grid-template-columns:1.25fr 1fr}.two.f{gap:26px}
+.big{font:700 120px/1 var(--display)}
+.chip{display:inline-block;font:700 28px/1 var(--display);padding:10px 16px;border-radius:6px;color:#fff;margin:0 10px 12px 0}
+.chip.r{background:var(--red)}.chip.g{background:var(--green)}
+.box{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:24px 28px}
+.box h3{font:700 34px/1 var(--display);margin:0 0 10px}
+.box p{font-size:26px;margin:0}
+.box.lg{padding:24px 30px}.box.lg h3{font-size:40px;margin-bottom:14px}.box.lg p{font-size:30px}
+.slide table td{white-space:nowrap}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.stat{font:700 76px/1 var(--display)}
+.slide table{font-size:25px}
+#ui{position:fixed;left:0;right:0;bottom:0;height:44px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:14px;padding:0 16px;font:500 15px var(--body)}
+#ui button,#ui a{background:transparent;color:#fff;border:1px solid #4A545C;border-radius:5px;padding:5px 12px;font:600 15px var(--body);cursor:pointer;text-decoration:none}
+#ui button:hover,#ui a:hover{background:#2E363C}
+#prog{flex:1;height:6px;background:#2E363C;border-radius:3px;overflow:hidden}
+#prog i{display:block;height:100%;background:var(--yellow);width:0}
+@media print{
+  html,body{overflow:visible;height:auto;background:#fff}
+  #frame{position:static;display:block}#stage{transform:none!important;width:auto;height:auto}
+  .slide{display:block!important;position:relative;width:1280px;height:720px;page-break-after:always;break-after:page}
+  #ui{display:none}@page{size:1280px 720px;margin:0}
+}
+</style>
+</head>
+<body>
+<div id="frame"><div id="stage">
+
+<section class="slide dark on" data-t="Title">
+  <h1 style="margin-top:130px">Motorcycle<br>Violation Detection</h1>
+  <p class="k" style="font-size:34px;max-width:900px">A detector built and trained from scratch to find riders without helmets and overloaded motorcycles.</p>
+  <p class="k" style="position:absolute;bottom:60px;font-size:22px">Written in PyTorch. No pretrained weights. 578 hand-annotated photos.</p>
+  <span class="pn">1</span>
+</section>
+
+<section class="slide" data-t="The problem">
+  <h2>The problem</h2>
+  <p style="max-width:1000px">Two common motorcycle violations are easy to see and slow to count by hand. The detector finds both in a single photo.</p>
+  <div class="two" style="margin-top:34px">
+    <div class="box"><h3>No helmet</h3><p>A rider whose head is uncovered is marked <span class="chip r" style="font-size:22px;padding:6px 10px;margin:0">no_helmet</span></p></div>
+    <div class="box"><h3>Overloaded motorcycle</h3><p>A bike carrying three or more riders is marked <span class="chip r" style="font-size:22px;padding:6px 10px;margin:0">motorcycle_overloaded</span></p></div>
+  </div>
+  <p style="margin-top:34px"><span class="chip g">helmet</span><span class="chip g">motorcycle_normal</span> are the compliant classes, so the model can tell a violation from a normal case.</p>
+  <span class="pn">2</span>
+</section>
+
+<section class="slide" data-t="Dataset">
+  <h2>The dataset</h2>
+  <div class="grid3" style="margin-bottom:36px">
+    <div><div class="stat">578</div><p class="k" style="margin:6px 0 0">photos, annotated by me</p></div>
+    <div><div class="stat">4</div><p class="k" style="margin:6px 0 0">classes</p></div>
+    <div><div class="stat">YOLO</div><p class="k" style="margin:6px 0 0">box format, one text file per photo</p></div>
+  </div>
+  <svg viewBox="0 0 1120 90" width="1120" height="90" role="img" aria-label="Split: 405 train, 116 validation, 57 test">
+    <rect x="0" y="10" width="785" height="64" fill="#20262B"/><text x="392" y="52" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="30" text-anchor="middle">Train 405</text>
+    <rect x="789" y="10" width="225" height="64" fill="#F4B800"/><text x="901" y="52" fill="#20262B" font-family="Barlow Condensed" font-weight="700" font-size="30" text-anchor="middle">Validation 116</text>
+    <rect x="1018" y="10" width="102" height="64" fill="#4A545C"/><text x="1069" y="52" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="30" text-anchor="middle">Test 57</text>
+  </svg>
+  <p style="margin-top:30px;max-width:1000px">Training uses the first group, the best checkpoint is picked on the second, and the third stays untouched for a final honest score.</p>
+  <span class="pn">3</span>
+</section>
+
+<section class="slide" data-t="From scratch">
+  <h2>The rule: build everything myself</h2>
+  <div class="two">
+    <ul>
+      <li>The network and its layers</li>
+      <li>The loss function</li>
+      <li>The data pipeline and augmentation</li>
+      <li>The training loop</li>
+      <li>The accuracy metric (mAP)</li>
+      <li>The web app</li>
+    </ul>
+    <div class="box lg"><h3>Why it is hard</h3><p>A pretrained model starts with features learned from millions of photos. Starting from random weights, this one has only 405 training photos to learn from.</p></div>
+  </div>
+  <span class="pn">4</span>
+</section>
+
+<section class="slide" data-t="Architecture">
+  <h2>The model: an anchor-free detector</h2>
+  <svg viewBox="0 0 1120 360" width="1120" height="360" role="img" aria-label="Pipeline: image, backbone, neck, three heads, decode">
+    <g font-family="Barlow Condensed" font-weight="700" text-anchor="middle">
+      <rect x="0" y="120" width="130" height="110" rx="8" fill="#F4F5F2" stroke="#20262B" stroke-width="3"/><text x="65" y="168" font-size="30" fill="#20262B">Photo</text><text x="65" y="200" font-size="22" font-weight="500" fill="#4A545C">512 × 512</text>
+      <rect x="190" y="90" width="230" height="170" rx="8" fill="#20262B"/><text x="305" y="150" font-size="34" fill="#fff">Backbone</text><text x="305" y="184" font-size="22" font-weight="500" fill="#C9CED2">ResNet-style</text><text x="305" y="212" font-size="22" font-weight="500" fill="#C9CED2">strides 4 · 8 · 16 · 32</text>
+      <rect x="480" y="90" width="190" height="170" rx="8" fill="#20262B"/><text x="575" y="150" font-size="34" fill="#fff">Neck</text><text x="575" y="184" font-size="22" font-weight="500" fill="#C9CED2">top-down pyramid</text><text x="575" y="212" font-size="22" font-weight="500" fill="#C9CED2">128 × 128 map</text>
+      <rect x="740" y="10" width="210" height="90" rx="8" fill="#F4B800"/><text x="845" y="50" font-size="28" fill="#20262B">Heatmap</text><text x="845" y="80" font-size="21" font-weight="500" fill="#20262B">where the centres are</text>
+      <rect x="740" y="135" width="210" height="90" rx="8" fill="#F4B800"/><text x="845" y="175" font-size="28" fill="#20262B">Size</text><text x="845" y="205" font-size="21" font-weight="500" fill="#20262B">width and height</text>
+      <rect x="740" y="260" width="210" height="90" rx="8" fill="#F4B800"/><text x="845" y="300" font-size="28" fill="#20262B">Offset</text><text x="845" y="330" font-size="21" font-weight="500" fill="#20262B">sub-pixel correction</text>
+      <rect x="1000" y="120" width="120" height="110" rx="8" fill="#F4F5F2" stroke="#20262B" stroke-width="3"/><text x="1060" y="168" font-size="30" fill="#20262B">Boxes</text><text x="1060" y="200" font-size="21" font-weight="500" fill="#4A545C">peaks + NMS</text>
+    </g>
+    <g stroke="#20262B" stroke-width="3" fill="none"><path d="M130 175H190M420 175H480M670 175H740M670 175L740 55M670 175L740 305M950 55L1000 160M950 180H1000M950 305L1000 190"/></g>
+  </svg>
+  <p style="margin-top:22px;max-width:1050px">No anchors: each object is found as a single peak at its centre. The small version has 2.8 million parameters, the tiny one 1.4 million.</p>
+  <span class="pn">5</span>
+</section>
+
+<section class="slide" data-t="Loss">
+  <h2>How it learns</h2>
+  <div class="grid3">
+    <div class="box"><h3>Heatmap: focal loss</h3><p>Each object is a soft Gaussian blob. Focal loss focuses on the hard, rare centres instead of the empty background.</p></div>
+    <div class="box"><h3>Size: L1 × 0.1</h3><p>At each centre, the predicted width and height are pushed toward the true box.</p></div>
+    <div class="box"><h3>Offset: L1 × 1.0</h3><p>A small correction recovers the exact centre lost when the map is 4× smaller than the image.</p></div>
+  </div>
+  <p style="margin-top:36px;max-width:1050px">Total loss = heatmap + 0.1 × size + 1.0 × offset, computed by my own code in <b>detector/utils.py</b>.</p>
+  <span class="pn">6</span>
+</section>
+
+<section class="slide" data-t="Training recipe">
+  <h2>Training from random weights</h2>
+  <div class="two f">
+    <div class="box lg"><h3>Augmentation</h3><p>Mosaic, random scale and shift, flip, colour jitter. Mosaic is switched off for the last 20 epochs.</p></div>
+    <div class="box lg"><h3>Optimizer</h3><p>AdamW at learning rate 0.002, 3 warm-up epochs, then cosine decay.</p></div>
+    <div class="box lg"><h3>Stability</h3><p>Gradient clipping and an average of recent weights (EMA). The averaged model is the one saved.</p></div>
+    <div class="box lg"><h3>Run</h3><p>300 epochs on Google Colab. The best checkpoint is chosen on the validation score.</p></div>
+  </div>
+  <span class="pn">7</span>
+</section>
+
+<section class="slide" data-t="Results">
+  <h2>Results on the validation set</h2>
+  <svg viewBox="0 0 1120 400" width="1120" height="400" role="img" aria-label="mAP at 0.5 to 0.95: small 0.546, tiny 0.511, YOLOv8n pretrained 0.688">
+    <g font-family="Barlow Condensed" font-weight="700">
+      <text x="0" y="40" font-size="26" fill="#4A545C" font-weight="500">mAP@0.5:0.95, higher is better</text>
+      <rect x="0" y="70" width="546" height="70" fill="#20262B"/><text x="560" y="118" font-size="40" fill="#20262B">0.546</text><text x="0" y="62" font-size="0"></text>
+      <text x="14" y="116" font-size="28" fill="#fff">This project, small (2.8M)</text>
+      <rect x="0" y="170" width="511" height="70" fill="#4A545C"/><text x="525" y="218" font-size="40" fill="#20262B">0.511</text>
+      <text x="14" y="216" font-size="28" fill="#fff">This project, tiny (1.4M)</text>
+      <rect x="0" y="270" width="688" height="70" fill="#F4B800"/><text x="702" y="318" font-size="40" fill="#20262B">0.688</text>
+      <text x="14" y="316" font-size="28" fill="#20262B">YOLOv8n, pretrained (3.0M)</text>
+    </g>
+  </svg>
+  <p style="margin-top:6px;max-width:1080px">At the looser IoU 0.5 threshold the small model scores <b>0.840</b>. The pretrained model is ahead by about 0.14, as expected: it starts from features learned on millions of photos.</p>
+  <span class="pn">8</span>
+</section>
+
+<section class="slide" data-t="Per class">
+  <h2>What it finds best</h2>
+  <div class="two w" style="align-items:center">
+    <table>
+      <thead><tr><th>Class</th><th class="n">AP@0.5</th><th class="n">AP@0.5:0.95</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sw" style="background:var(--green)"></span>helmet</td><td class="n">0.826</td><td class="n">0.507</td></tr>
+        <tr><td><span class="sw" style="background:var(--green)"></span>motorcycle_normal</td><td class="n">0.885</td><td class="n">0.616</td></tr>
+        <tr><td><span class="sw" style="background:var(--red)"></span>motorcycle_overloaded</td><td class="n">0.778</td><td class="n">0.571</td></tr>
+        <tr><td><span class="sw" style="background:var(--red)"></span>no_helmet</td><td class="n">0.871</td><td class="n">0.490</td></tr>
+      </tbody>
+    </table>
+    <div class="box"><h3>At confidence 0.25</h3><p><b>Recall 0.85:</b> it finds most real objects.<br><b>Precision 0.66:</b> about a third of its detections are false alarms.</p></div>
+  </div>
+  <p style="margin-top:34px">Overloaded motorcycles score lowest at AP@0.5 (0.778): telling three riders from two needs context.</p>
+  <span class="pn">9</span>
+</section>
+
+<section class="slide" data-t="Deployment">
+  <h2>Always online, nothing uploaded</h2>
+  <div class="two">
+    <ul>
+      <li>The model is exported to ONNX (11 MB) and runs in the visitor's browser with WebAssembly.</li>
+      <li>The website is static files, so free hosting keeps it up all the time.</li>
+      <li>A photo is analysed in about half a second, on the visitor's own device.</li>
+    </ul>
+    <div class="box lg"><h3>Checked against Python</h3><p>On a test image, the browser returns the same detections as the PyTorch code: same count, boxes within 0.3 pixels, same classes.</p></div>
+  </div>
+  <span class="pn">10</span>
+</section>
+
+<section class="slide" data-t="Limits">
+  <h2>Limits and next steps</h2>
+  <div class="two f">
+    <div class="box lg"><h3>Limits</h3><p>The dataset is small, so expect weaker results on unusual angles, night scenes and crowded traffic, and some false alarms.</p></div>
+    <div class="box lg"><h3>Next</h3><p>Collect more photos, especially hard cases, and track riders across video frames.</p></div>
+  </div>
+  <span class="pn">11</span>
+</section>
+
+<section class="slide dark" data-t="Try it">
+  <h1 style="margin-top:150px">Try it yourself.</h1>
+  <p class="k" style="font-size:34px;max-width:900px">Open the demo, drop in a photo, and move the confidence slider.</p>
+  <p style="margin-top:30px"><a href="index.html" style="color:#F4B800;font:700 40px var(--display)">Back to the demo</a></p>
+  <span class="pn">12</span>
+</section>
+
+</div></div>
+
+<div id="ui">
+  <button id="prev" aria-label="Previous slide">Prev</button><button id="next" aria-label="Next slide">Next</button>
+  <span id="count">1 / 1</span><div id="prog"><i></i></div>
+  <button id="fs">Fullscreen</button><a href="index.html">Demo</a><a href="report.html">Report</a>
+</div>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll(".slide")], st = document.getElementById("stage");
+  let i = 0;
+  const fit = () => { const f = document.getElementById("frame"); const k = Math.min(f.clientWidth / 1280, f.clientHeight / 720); st.style.transform = "scale(" + k + ")"; };
+  const show = (n) => {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, j) => s.classList.toggle("on", j === i));
+    document.getElementById("count").textContent = (i + 1) + " / " + slides.length;
+    document.querySelector("#prog i").style.width = ((i + 1) / slides.length * 100) + "%";
+    history.replaceState(null, "", "#" + (i + 1));
+  };
+  document.getElementById("prev").onclick = () => show(i - 1);
+  document.getElementById("next").onclick = () => show(i + 1);
+  document.getElementById("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === "Home") show(0); if (e.key === "End") show(slides.length - 1);
+  });
+  let x0 = null; addEventListener("touchstart", (e) => x0 = e.touches[0].clientX);
+  addEventListener("touchend", (e) => { if (x0 === null) return; const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) show(i + (d < 0 ? 1 : -1)); x0 = null; });
+  addEventListener("resize", fit); fit();
+  show((parseInt(location.hash.slice(1)) || 1) - 1);
+})();
+</script>
+</body>
+</html>

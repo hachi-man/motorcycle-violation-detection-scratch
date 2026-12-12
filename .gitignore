@@ -1,0 +1,4 @@
+__pycache__/
+runs/
+*.mp4
+.ipynb_checkpoints/
